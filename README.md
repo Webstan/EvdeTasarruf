@@ -6,7 +6,7 @@ Evdeki düzenli ihtiyaçları kategorilere ayırarak takip eden Türkçe Android
 - Ürün fotoğrafını kamerayla çek veya galeriden seç; fotoğraf telefonda saklanır.
 - Cihazda çalışan ML Kit ile ambalaj yazısı ve EAN/UPC/ITF barkodu okunur. Barkod arka yüzdeyse ayrıca fotoğrafı eklenebilir. Yazı ve miktar önerilerini doğrula.
 - Barkodla veya onaylanan ürün bilgileriyle Open Food Facts ağı kataloğunda eşleşme ara, görsel/marka/miktar bilgilerini karşılaştır ve doğru ürünü seç. Katalog bulunamasa da fotoğraf ve ürün elle kaydedilebilir. Bu özellik internette tersine görsel arama değildir.
-- Barkod eşleşirse Open Prices üzerinden son 30 günlük Türkiye/TRY topluluk fiyat gözlemlerini sorgular. Gözlemler mağazanın anlık fiyatı değildir; kapsam sınırlıdır. Aynı lokasyondaki yeni gözlemde yeterli düşüş varsa bildirim oluşturabilir. Koşullu veya birim fiyat kayıtları dışlanır.
+- Barkod eşleşirse Open Prices üzerinden son 30 günlük Türkiye/TRY topluluk fiyat gözlemlerini sorgular. Gözlemler mağazanın anlık fiyatı değildir; kapsam sınırlıdır. Aynı lokasyondaki yeni gözlemde yeterli düşüş varsa bildirim oluşturabilir. Koşullu veya ağırlık başına fiyat kayıtları dışlanır.
 - Mağaza aramasından doğru ürün sayfasını açıp tarayıcının **Paylaş > Evde Tasarruf** seçeneği ile ürünle bağla. Elle bağlantı ekleme alternatif olarak kalır.
 - Birim fiyat: miktar uygun biçimde girildiyse kg/L/adet başına hesaplanır.
 - Minimum indirim oranı varsayılan **%5**; %5 ve üzeri düşüşleri yakalar. Hedef fiyat ayrı bir koşuldur.

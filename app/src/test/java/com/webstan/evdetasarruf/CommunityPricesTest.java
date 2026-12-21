@@ -5,7 +5,7 @@ import static org.junit.Assert.*;
 public class CommunityPricesTest {
  static JSONObject quote(long id,long shop,String day,double price,String currency,String country,String code)throws Exception{
    return new JSONObject().put("id",id).put("type","PRODUCT").put("kind","COMMUNITY").put("location_id",shop).put("product_code",code)
-    .put("date",day).put("price",price).put("currency",currency).put("location",new JSONObject().put("osm_address_country_code",country).put("osm_name","Market"));
+    .put("price_per","UNIT").put("date",day).put("price",price).put("currency",currency).put("location",new JSONObject().put("osm_address_country_code",country).put("osm_name","Market"));
  }
  @Test public void exactRecentTurkishPackPricesOnly()throws Exception{
    String code="3017620422003";JSONArray a=new JSONArray();

@@ -29,7 +29,7 @@ final class CommunityPrices {
             JSONObject loc=obj.optJSONObject("location");if(loc==null||!"tr".equalsIgnoreCase(loc.optString("osm_address_country_code")))continue;
             double price=obj.optDouble("price",0);long id=obj.optLong("id",0),location=obj.optLong("location_id",0);
             if(price<=0||price>=10000000||Double.isNaN(price)||Double.isInfinite(price)||id<=0||location<=0)continue;
-            String pricePer=OpenCatalog.string(obj,"price_per");if(!pricePer.isEmpty())continue;
+            String pricePer=OpenCatalog.string(obj,"price_per");if(!pricePer.isEmpty()&&!"UNIT".equals(pricePer))continue;
             String condition=OpenCatalog.string(obj,"discount_type");
             if(!condition.isEmpty()&&!"SALE".equals(condition)&&!"SEASONAL".equals(condition))continue;
             String name=OpenCatalog.string(loc,"osm_name");if(name.isEmpty())name=OpenCatalog.string(loc,"osm_brand");if(name.isEmpty())name="Mağaza #"+location;
