@@ -26,7 +26,21 @@ public final class MainActivity extends Activity {
     private volatile boolean scanning=false;
     private boolean first=true;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    @Override public void onCreate(Bundle b){super.onCreate(b);data=new Data(this);PriceJob.channel(this);PriceJob.schedule(this,data.enabled());if(getIntent().getBooleanExtra("deal",false))tab=1;render();}
+    private String schedulerStatus="Planlanıyor";
+    @Override public void onCreate(Bundle b){
+      super.onCreate(b);data=new Data(this);
+      if(getIntent()!=null&&getIntent().getBooleanExtra("deal",false))tab=1;
+      render();
+      // The main screen must open even if system scheduling or notifications are unavailable.
+      handler.post(()->{if(isFinishing()||isDestroyed())return;PriceJob.channel(this);updateSchedule();});
+    }
+    private void updateSchedule(){
+      boolean enabled=data.enabled();
+      boolean ok=PriceJob.schedule(this,enabled);
+      schedulerStatus=ok?(enabled?"Günlük kontrol planlandı":"Otomatik kontrol kapalı"):"Otomatik kontrol planlanamadı";
+      if(!ok)Toast.makeText(this,"Otomatik kontrol planlanamadı. Elle kontrol edebilirsin.",Toast.LENGTH_LONG).show();
+      if(tab==2)render();
+    }
     @Override protected void onResume(){super.onResume();if(data!=null&&!first&&!scanning)render();first=false;}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(i.getBooleanExtra("deal",false)){tab=1;render();}}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);super.onDestroy();}
@@ -148,13 +162,14 @@ public final class MainActivity extends Activity {
     }
     void settings(){
       add(body,tv("Ayarlar",26,DARK,true),14);
-      LinearLayout c=card();Switch sw=new Switch(this);sw.setText("Günlük otomatik kontrol");sw.setTextColor(DARK);sw.setTextSize(16);sw.setChecked(data.enabled());sw.setOnCheckedChangeListener((v,checked)->{data.enabled(checked);PriceJob.schedule(this,checked);if(checked)permission();});add(c,sw,8);
+      LinearLayout c=card();Switch sw=new Switch(this);sw.setText("Günlük otomatik kontrol");sw.setTextColor(DARK);sw.setTextSize(16);sw.setChecked(data.enabled());sw.setOnCheckedChangeListener((v,checked)->{data.enabled(checked);updateSchedule();if(checked)permission();});add(c,sw,8);
+      add(c,tv(schedulerStatus,13,schedulerStatus.contains("planlanamadı")?ORANGE:GREEN,true),5);
       add(c,tv("Android, ağ bağlantısı ve pil kısıtlamalarına göre kontrolü yaklaşık 24 saat aralıkla çalıştırır. Kesin saat garanti edilmez.",13,GRAY,false),12);
       add(c,button("Bildirim iznini kontrol et",false,()->permission()),10);add(c,tv("Fiyat düşüşü eşiği: %"+String.format(Locale.forLanguageTag("tr-TR"),"%.0f",data.threshold()),16,DARK,true),4);
       SeekBar bar=new SeekBar(this);bar.setMax(49);bar.setProgress((int)data.threshold()-1);TextView desc=tv("Mevcut eşik %"+(int)data.threshold()+" · 1–50",13,GRAY,false);
       bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean user){desc.setText("Yeni eşik %"+(p+1)+" · 1–50");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){data.threshold(s.getProgress()+1);render();}});
       add(c,bar,4);add(c,desc,6);add(body,c,12);
-      LinearLayout about=card();add(about,tv("Fiyat takibi hakkında",17,DARK,true),8);add(about,tv("Fiyatlar yalnızca bağladığın ürün sayfalarının okunabilir TRY verisinden alınır. Dinamik, üyelikli, konuma özel veya erişimi engellenmiş sayfalar fiyat vermeyebilir. Sepet, kargo ve kupon koşulları dahil değildir; satın almadan önce mağazada doğrula. Ürünlerin ve geçmişin cihazda saklanır.",14,GRAY,false),12);add(about,tv("Evde Tasarruf • v0.1.0",13,GRAY,true),0);add(body,about,0);
+      LinearLayout about=card();add(about,tv("Fiyat takibi hakkında",17,DARK,true),8);add(about,tv("Fiyatlar yalnızca bağladığın ürün sayfalarının okunabilir TRY verisinden alınır. Dinamik, üyelikli, konuma özel veya erişimi engellenmiş sayfalar fiyat vermeyebilir. Sepet, kargo ve kupon koşulları dahil değildir; satın almadan önce mağazada doğrula. Ürünlerin ve geçmişin cihazda saklanır.",14,GRAY,false),12);add(about,tv("Evde Tasarruf • v0.1.1",13,GRAY,true),0);add(body,about,0);
     }
     void permission(){
       if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},45);
@@ -164,7 +179,12 @@ public final class MainActivity extends Activity {
       if(scanning)return;
       JSONArray all=data.load();boolean has=false;for(int i=0;i<all.length();i++){JSONArray s=all.optJSONObject(i).optJSONArray("sources");if(s!=null&&s.length()>0)has=true;}
       if(!has){Toast.makeText(this,"Önce en az bir ürün mağazası bağlantısı ekle.",Toast.LENGTH_LONG).show();return;}
-      scanning=true;render();new Thread(()->{boolean ok=PriceJob.scan(getApplicationContext(),()->false);handler.post(()->{scanning=false;if(isFinishing()||isDestroyed())return;render();Toast.makeText(this,ok?"Fiyat kontrolü tamamlandı. Mağaza sonuçlarını incele.":"Arka plan kontrolü zaten çalışıyor.",Toast.LENGTH_LONG).show();});}).start();
+      scanning=true;render();new Thread(()->{
+        String message;
+        try{boolean ok=PriceJob.scan(getApplicationContext(),()->false);message=ok?"Fiyat kontrolü tamamlandı. Mağaza sonuçlarını incele.":"Arka plan kontrolü zaten çalışıyor.";}
+        catch(RuntimeException e){android.util.Log.e("EvdeTasarruf","Manual scan failed",e);message="Fiyat kontrolü tamamlanamadı. Daha sonra tekrar dene.";}
+        final String status=message;handler.post(()->{scanning=false;if(isFinishing()||isDestroyed())return;render();Toast.makeText(this,status,Toast.LENGTH_LONG).show();});
+      }).start();
     }
     void open(String url){if(PriceReader.validUrl(url)==null)return;try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"Tarayıcı açılamadı.",Toast.LENGTH_SHORT).show();}}
     String host(String url){try{return URI.create(url).getHost().replaceFirst("^www\\.","");}catch(Exception e){return "Mağaza";}}

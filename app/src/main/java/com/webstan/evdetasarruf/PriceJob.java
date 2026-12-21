@@ -13,18 +13,24 @@ public final class PriceJob extends JobService {
     private static final int JOB_ID=17542;
     private static final AtomicBoolean RUNNING=new AtomicBoolean(false);
     private volatile boolean stop=false;
-    static void schedule(Context c,boolean on){
-      JobScheduler s=(JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-      if(!on){s.cancel(JOB_ID);return;}
-      for(JobInfo pending:s.getAllPendingJobs())if(pending.getId()==JOB_ID)return;
-      JobInfo job=new JobInfo.Builder(JOB_ID,new ComponentName(c,PriceJob.class))
-          .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(24*60*60*1000L)
-          .setPersisted(true).build();
-      s.schedule(job);
+    static boolean schedule(Context c,boolean on){
+      try {
+        JobScheduler s=(JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(s==null)return false;
+        if(!on){s.cancel(JOB_ID);return true;}
+        for(JobInfo pending:s.getAllPendingJobs())if(pending.getId()==JOB_ID)return true;
+        JobInfo job=new JobInfo.Builder(JOB_ID,new ComponentName(c,PriceJob.class))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(24*60*60*1000L)
+            .setPersisted(true).build();
+        return s.schedule(job)==JobScheduler.RESULT_SUCCESS;
+      }catch(RuntimeException e){
+        android.util.Log.e("EvdeTasarruf","Daily price scheduling failed",e);
+        return false;
+      }
     }
     @Override public boolean onStartJob(JobParameters params){
       stop=false;
-      new Thread(()->{try{if(new Data(this).enabled())scan(this,()->stop);}finally{if(!stop)jobFinished(params,false);}},"price-job").start();
+      new Thread(()->{try{if(new Data(this).enabled())scan(this,()->stop);}catch(RuntimeException e){android.util.Log.e("EvdeTasarruf","Background scan failed",e);}finally{if(!stop)jobFinished(params,false);}},"price-job").start();
       return true;
     }
     @Override public boolean onStopJob(JobParameters params){stop=true;return true;}
@@ -49,15 +55,20 @@ public final class PriceJob extends JobService {
       }finally{RUNNING.set(false);}
     }
     static void channel(Context c){
-      if(Build.VERSION.SDK_INT>=26){NotificationManager n=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
-        n.createNotificationChannel(new NotificationChannel("discounts","İndirim bildirimleri",NotificationManager.IMPORTANCE_DEFAULT));}
+      try{
+        if(Build.VERSION.SDK_INT>=26){NotificationManager n=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+          if(n!=null)n.createNotificationChannel(new NotificationChannel("discounts","İndirim bildirimleri",NotificationManager.IMPORTANCE_DEFAULT));}
+      }catch(RuntimeException e){android.util.Log.e("EvdeTasarruf","Notification channel unavailable",e);}
     }
     static void notify(Context c,Data.Alert a){
       if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+      try{
       channel(c);Intent intent=new Intent(c,MainActivity.class).putExtra("deal",true);
       PendingIntent pi=PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
       Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"discounts"):new Notification.Builder(c);
       b.setSmallIcon(R.drawable.ic_notice).setContentTitle(a.name).setContentText(a.text).setContentIntent(pi).setAutoCancel(true);
-      ((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).notify((a.name+a.url).hashCode(),b.build());
+      NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+      if(manager!=null)manager.notify((a.name+a.url).hashCode(),b.build());
+      }catch(RuntimeException e){android.util.Log.e("EvdeTasarruf","Discount notification unavailable",e);}
     }
 }

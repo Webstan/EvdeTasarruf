@@ -2,6 +2,11 @@
 
 Evdeki düzenli ihtiyaçları kategorilere ayırarak mağaza bazında takip eden Türkçe Android uygulaması. Logosu yüzde (%) işaretidir.
 
+## v0.1.1 — Açılış düzeltmesi
+- Android 14 ve sonrasında ağ bağlantılı zamanlanmış işler için gerekli ağ durumu izni eklendi.
+- Zamanlayıcı veya bildirim başlatma hatası artık ana ekranın açılmasını engellemez.
+- Android 14 emülatöründe açılış kontrolü CI iş akışına eklendi.
+
 ## v0.1.0
 - 13 kategori, hazır ürün seçenekleri ve özel ürün ekleme.
 - Marka, ambalaj miktarı ve isteğe bağlı hedef fiyat.
@@ -23,7 +28,7 @@ Bu başlangıç sürümü, kullanıcı tarafından seçilen ürün bağlantılar
 ### GitHub ile APK derleme
 1. GitHub'da **Actions** sekmesini aç.
 2. **Android APK** iş akışında **Run workflow** seçeneğini çalıştır (main/master dalına push da tetikler).
-3. Test/derleme yeşilse tamamlanan çalışmanın **Artifacts** bölümünden **EvdeTasarruf-v0.1.0-APK** ZIP dosyasını indir.
+3. Test/derleme yeşilse tamamlanan çalışmanın **Artifacts** bölümünden **EvdeTasarruf-v0.1.1-APK** ZIP dosyasını indir.
 4. İçindeki app-debug.apk dosyasını Android telefona kur. Debug imzalama, mağaza dağıtımı için değildir.
 
 Yerel derleme: JDK 17, Gradle 8.9, Android SDK Platform 35 ve Build Tools 35.0.0 ile `gradle testDebugUnitTest assembleDebug`.
