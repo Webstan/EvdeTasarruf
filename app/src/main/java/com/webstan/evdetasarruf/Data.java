@@ -23,7 +23,8 @@ final class Data {
         {"Diğer ürün"}
     };
     private final SharedPreferences prefs;
-    Data(Context c){prefs=c.getSharedPreferences("local_watchlist",Context.MODE_PRIVATE);}
+    private final Context context;
+    Data(Context c){context=c.getApplicationContext();prefs=c.getSharedPreferences("local_watchlist",Context.MODE_PRIVATE);}
     synchronized static JSONObject object(Object... fields){
         JSONObject o=new JSONObject();try{for(int i=0;i<fields.length;i+=2)o.put((String)fields[i],fields[i+1]);}catch(JSONException ex){throw new IllegalArgumentException(ex);}return o;
     }
@@ -38,9 +39,14 @@ final class Data {
     void done(){prefs.edit().putLong("lastRun",System.currentTimeMillis()).apply();}
     void put(JSONObject item){synchronized(Data.class){JSONArray old=load(),out=new JSONArray();boolean found=false;for(int i=0;i<old.length();i++){JSONObject p=old.optJSONObject(i);if(p.optString("id").equals(item.optString("id"))){
         // Preserve any prices collected while the edit dialog was open.
-        try{item.put("sources",p.optJSONArray("sources"));}catch(Exception ignored){} out.put(item);found=true;
+        try{item.put("sources",p.optJSONArray("sources"));}catch(Exception ignored){}
+        for(String field:new String[]{"barcode","photo","catalogSource","communityPrices","communityChecked","communityError","communityDiscounts"})if(!item.has(field)&&p.has(field))set(item,field,p.opt(field));
+        if(!item.optString("barcode").equals(p.optString("barcode")))for(String field:new String[]{"communityPrices","communityChecked","communityError","communityDiscounts","catalogSource"})item.remove(field); out.put(item);found=true;
     }else out.put(p);}if(!found)out.put(item);save(out);}}
-    void delete(String id){synchronized(Data.class){JSONArray old=load(),out=new JSONArray();for(int i=0;i<old.length();i++)if(!old.optJSONObject(i).optString("id").equals(id))out.put(old.optJSONObject(i));save(out);}}
+    void delete(String id){synchronized(Data.class){JSONArray old=load(),out=new JSONArray();for(int i=0;i<old.length();i++)if(!old.optJSONObject(i).optString("id").equals(id))out.put(old.optJSONObject(i));else{
+        String photo=old.optJSONObject(i).optString("photo");
+        if(photo.matches("[0-9a-f-]{36}\\.img"))new java.io.File(new java.io.File(context.getFilesDir(),"photos"),photo).delete();
+      }save(out);}}
     void addSource(String itemId,String url){
       synchronized(Data.class){JSONArray list=load();for(int i=0;i<list.length();i++){JSONObject p=list.optJSONObject(i);if(!p.optString("id").equals(itemId))continue;JSONArray s=p.optJSONArray("sources");if(s==null)s=new JSONArray();
           for(int j=0;j<s.length();j++)if(url.equals(s.optJSONObject(j).optString("url")))return;
@@ -82,6 +88,37 @@ final class Data {
           }
         }
         return null;
+      }
+    }
+    List<Alert> updateCommunity(String itemId,String barcode,JSONArray result,String error){
+      synchronized(Data.class){
+        JSONArray list=load();List<Alert> alerts=new ArrayList<>();
+        for(int i=0;i<list.length();i++){
+          JSONObject p=list.optJSONObject(i);
+          if(!itemId.equals(p.optString("id"))||!barcode.equals(p.optString("barcode")))continue;
+          set(p,"communityChecked",System.currentTimeMillis());set(p,"communityError",error);
+          if(result!=null){
+            JSONArray prior=p.optJSONArray("communityPrices");if(prior==null)prior=new JSONArray();
+            for(int j=0;j<result.length();j++){
+              JSONObject current=result.optJSONObject(j);double price=current.optDouble("price",0);
+              if(current.optString("date").compareTo(CommunityPrices.ymd(System.currentTimeMillis()-7L*24*3600000))<0)continue;
+              for(int k=0;k<prior.length();k++){
+                JSONObject old=prior.optJSONObject(k);
+                if(old.optLong("location")!=current.optLong("location")||current.optString("date").compareTo(old.optString("date"))<=0)continue;
+                double previous=old.optDouble("price",0),target=p.optDouble("target",0);
+                if(previous<=0)continue;
+                double drop=(previous-price)/previous*100;
+                if((price<previous&&drop>=threshold())||(target>0&&price<=target&&previous>target)){
+                  alerts.add(new Alert(p.optString("name"),"community:"+current.optLong("location"),money(price)+" · "+current.optString("store")+" topluluk gözlemi ("+current.optString("date")+")"));
+                }
+                break;
+              }
+            }
+            set(p,"communityPrices",result);
+          }
+          save(list);break;
+        }
+        return alerts;
       }
     }
     static String money(double value){return String.format(Locale.forLanguageTag("tr-TR"),"%,.2f TL",value);}

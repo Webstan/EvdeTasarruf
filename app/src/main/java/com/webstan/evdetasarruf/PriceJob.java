@@ -40,7 +40,15 @@ public final class PriceJob extends JobService {
       Data data=new Data(c);try{
         JSONArray list=data.load();
         for(int i=0;i<list.length()&&!cancel.stopped();i++){
-          JSONObject p=list.optJSONObject(i);JSONArray arr=p.optJSONArray("sources");if(arr==null)continue;
+          JSONObject p=list.optJSONObject(i);
+          String barcode=p.optString("barcode");
+          if(ProductMatch.validCode(barcode)){
+            JSONArray observations=null;String error="";
+            try{observations=CommunityPrices.fetch(barcode);}catch(Exception e){error="Açık fiyat kaynağına erişilemedi";}
+            if(cancel.stopped())break;
+            for(Data.Alert a:data.updateCommunity(p.optString("id"),barcode,observations,error))notify(c,a);
+          }
+          JSONArray arr=p.optJSONArray("sources");if(arr==null)continue;
           for(int j=0;j<arr.length()&&!cancel.stopped();j++){
             JSONObject s=arr.optJSONObject(j);PriceReader.Quote quote=null;String error="";
             try{quote=PriceReader.fetch(s.optString("url"));}

@@ -1,40 +1,33 @@
 # Evde Tasarruf
 
-Evdeki düzenli ihtiyaçları kategorilere ayırarak mağaza bazında takip eden Türkçe Android uygulaması. Logosu yüzde (%) işaretidir.
+Evdeki düzenli ihtiyaçları kategorilere ayırarak takip eden Türkçe Android uygulaması. Logosu yüzde (%) işaretidir.
 
-## v0.1.1 — Açılış düzeltmesi
-- Android 14 ve sonrasında ağ bağlantılı zamanlanmış işler için gerekli ağ durumu izni eklendi.
-- Zamanlayıcı veya bildirim başlatma hatası artık ana ekranın açılmasını engellemez.
-- Android 14 emülatöründe açılış kontrolü CI iş akışına eklendi.
+## v0.2.0 — Fotoğrafla ürün ekleme
+- Ürün fotoğrafını kamerayla çek veya galeriden seç; fotoğraf telefonda saklanır.
+- Cihazda çalışan ML Kit ile ambalaj yazısı ve EAN/UPC/ITF barkodu okunur. Barkod arka yüzdeyse ayrıca fotoğrafı eklenebilir. Yazı ve miktar önerilerini doğrula.
+- Barkodla veya onaylanan ürün bilgileriyle Open Food Facts ağı kataloğunda eşleşme ara, görsel/marka/miktar bilgilerini karşılaştır ve doğru ürünü seç. Katalog bulunamasa da fotoğraf ve ürün elle kaydedilebilir. Bu özellik internette tersine görsel arama değildir.
+- Barkod eşleşirse Open Prices üzerinden son 30 günlük Türkiye/TRY topluluk fiyat gözlemlerini sorgular. Gözlemler mağazanın anlık fiyatı değildir; kapsam sınırlıdır. Aynı lokasyondaki yeni gözlemde yeterli düşüş varsa bildirim oluşturabilir. Koşullu veya birim fiyat kayıtları dışlanır.
+- Mağaza aramasından doğru ürün sayfasını açıp tarayıcının **Paylaş > Evde Tasarruf** seçeneği ile ürünle bağla. Elle bağlantı ekleme alternatif olarak kalır.
+- Birim fiyat: miktar uygun biçimde girildiyse kg/L/adet başına hesaplanır.
+- Minimum indirim oranı varsayılan **%5**; %5 ve üzeri düşüşleri yakalar. Hedef fiyat ayrı bir koşuldur.
+- Önceki 13 kategori, manuel ekleme, fiyat geçmişi, zamanlama ve Android 14+ ağ durumu izni korunur.
 
-## v0.1.0
-- 13 kategori, hazır ürün seçenekleri ve özel ürün ekleme.
-- Marka, ambalaj miktarı ve isteğe bağlı hedef fiyat.
-- Tek ürüne birden fazla HTTPS mağaza ürün bağlantısı.
-- Günlük yaklaşık 24 saatlik cihaz içi arka plan kontrolü ve elle kontrol.
-- Açık TRY fiyatı bulunursa geçmiş, hedef fiyat ve yüzde düşüş bildirimi (varsayılan %5).
-- Fiyat okunamadığında hata gösterimi; hata eski fiyatı yeni fiyat olarak sunmaz.
-- Bilgiler telefonun yerel depolamasındadır. Hesap, sunucu, API anahtarı, reklam ve analiz SDK'sı yoktur.
+## İlk kullanım
+1. **Fotoğrafla ürün ekle**: ön yüzü çek, gerekirse barkodu da çek. Katalog önerisini doğrula; ambalaj, kategori ve hedef fiyatı kontrol edip kaydet.
+2. **Kontrol et** ile açık fiyat gözlemlerini sorgula. Ürün kartındaki **Açık fiyat gözlemleri** bölümünü incele.
+3. Anlık mağaza fiyatı takibi için **Mağaza bul / takip** → mağazada ara. Doğru varyantın ürün sayfasını tarayıcıdan paylaş.
+4. Ayarlarda bildirim izni ver ve günlük kontrolü etkin tut.
 
-### İlk kullanım
-1. Ürün ekle, marka/miktarı yaz ve istersen hedef fiyat belirle.
-2. Mağazalarda ara seçeneğinden ürünün tam varyantını aç; ürün detay sayfasının URL'sini kopyala ve bağlantı olarak ekle. Alternatif olarak elindeki HTTPS ürün bağlantısını yapıştır.
-3. İlk fiyat için **Kontrol et** butonuna bas. Birden çok bağlantı eklenebilir.
-4. **Ayarlar** ekranında Android bildirim iznini ver ve günlük otomatik kontrolü etkin tut.
+## Veri kaynakları ve sınırlar
+- Katalog: [Open Food Facts](https://world.openfoodfacts.org/), [Open Beauty Facts](https://world.openbeautyfacts.org/), [Open Products Facts](https://world.openproductsfacts.org/), [Open Pet Food Facts](https://world.openpetfoodfacts.org/). Katalog verileri ODbL, ürün görselleri ilgili katalog lisansı ve atıf koşullarına tabidir.
+- Topluluk gözlemleri: [Open Prices](https://prices.openfoodfacts.org/), topluluk fiyat verisi; her mağazaya veya ürüne ait veri bulunmayabilir.
+- Fotoğraflar cihazda saklanır ve tanıma yerel çalışır. Ürün adı, marka, miktar ve/veya barkod katalog/fiyat sorgusunda gönderilebilir; seçilen mağaza sayfalarına fiyat okumak için istek yapılır.
+- Kullanıcının seçtiği HTTPS ürün bağlantılarından HTML JSON-LD Product/Offer ve açık fiyat meta verileri okunur. JavaScript, CAPTCHA, oturum, lokasyon/sepet gerekir ise desteklenmeyebilir. Aktüel katalogların görsel/PDF içerikleri otomatik taranmaz. Bütün mağazalarda otomatik görsel arama ve fiyat keşfi henüz mevcut değildir.
+- Kargo, kupon ve kampanya koşulları dahil değildir. Ödeme yapmadan önce mağazada doğrula. Zamanlama Android'in pil ve ağ koşullarına bağlı yaklaşık 24 saatte bir çalışır.
 
-### Veri doğruluğu / sınırlar
-Bu başlangıç sürümü, kullanıcı tarafından seçilen ürün bağlantılarından HTML içindeki JSON-LD Product/Offer ve açık fiyat meta verilerini okur. Mağaza aramasını otomatik ürün keşfi olarak sunmaz: aramayı kolaylaştırır, eşleşme kullanıcıya aittir. JavaScript, CAPTCHA, oturum açma, lokasyon, kupon veya sepet gerektiren fiyatlar desteklenmeyebilir. BİM/A101/ŞOK gibi aktüel katalogların PDF/görsel içerikleri bu sürümde otomatik taranmaz. Her mağazanın özel entegrasyonu ayrı doğrulanmalıdır. Fiyatı satın almadan önce mağazada teyit et. Ürün miktarı değişirse yeni bağlantı kullan. Kargo ve kampanya koşulları dahil değildir. Otomatik kontrol, Android'in pil/ağ planlamasına bağlıdır; kesin saatte çalışmayabilir. İlk başarılı fiyat, hedefe ulaşmadıysa yalnızca başlangıç referansıdır. Sıfırdan sunucu destekli çoklu mağaza otomatik arama ve barkod eşleştirme sonraki sürüm hedefidir.
+## GitHub ile APK derleme
+1. Actions > Android APK > Run workflow.
+2. Test ve derleme başarılı olunca Artifacts bölümünden **EvdeTasarruf-v0.2.0-APK** ZIP dosyasını indir.
+3. İçindeki app-debug.apk dosyasını kur. Debug imzası farklıysa mevcut sürüm üstüne kurulamayabilir; kaldırmak yerel kayıtları siler.
 
-### GitHub ile APK derleme
-1. GitHub'da **Actions** sekmesini aç.
-2. **Android APK** iş akışında **Run workflow** seçeneğini çalıştır (main/master dalına push da tetikler).
-3. Test/derleme yeşilse tamamlanan çalışmanın **Artifacts** bölümünden **EvdeTasarruf-v0.1.1-APK** ZIP dosyasını indir.
-4. İçindeki app-debug.apk dosyasını Android telefona kur. Debug imzalama, mağaza dağıtımı için değildir.
-
-Yerel derleme: JDK 17, Gradle 8.9, Android SDK Platform 35 ve Build Tools 35.0.0 ile `gradle testDebugUnitTest assembleDebug`.
-
-### Yol haritası
-- Resmi/verilen izin kapsamındaki mağaza API'leri veya fiyat veri sağlayıcıları.
-- Doğrulanmış varyant/barkod eşleştirmesi, adet/kg/ml başına fiyat.
-- Aktüel kataloglar, bölgeye bağlı mağaza fiyatları ve kampanya koşulları.
-- İsteğe bağlı sunucu tabanlı fiyat takibi ve yedekleme.
+Yerel derleme: JDK 17, Gradle 8.9, Android SDK 35 ve Build Tools 35.0.0 ile `gradle testDebugUnitTest assembleDebug`. CI ayrıca Android 16 emülatöründe açılışı, zamanlanmış işi ve fotoğraf ekranını kontrol eder.
