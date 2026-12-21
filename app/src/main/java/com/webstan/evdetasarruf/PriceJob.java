@@ -1,0 +1,63 @@
+package com.webstan.evdetasarruf;
+
+import android.Manifest;
+import android.app.*;
+import android.app.job.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import org.json.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public final class PriceJob extends JobService {
+    private static final int JOB_ID=17542;
+    private static final AtomicBoolean RUNNING=new AtomicBoolean(false);
+    private volatile boolean stop=false;
+    static void schedule(Context c,boolean on){
+      JobScheduler s=(JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if(!on){s.cancel(JOB_ID);return;}
+      for(JobInfo pending:s.getAllPendingJobs())if(pending.getId()==JOB_ID)return;
+      JobInfo job=new JobInfo.Builder(JOB_ID,new ComponentName(c,PriceJob.class))
+          .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(24*60*60*1000L)
+          .setPersisted(true).build();
+      s.schedule(job);
+    }
+    @Override public boolean onStartJob(JobParameters params){
+      stop=false;
+      new Thread(()->{try{if(new Data(this).enabled())scan(this,()->stop);}finally{if(!stop)jobFinished(params,false);}},"price-job").start();
+      return true;
+    }
+    @Override public boolean onStopJob(JobParameters params){stop=true;return true;}
+    interface Stop {boolean stopped();}
+    static boolean scan(Context c,Stop cancel){
+      if(!RUNNING.compareAndSet(false,true))return false;
+      Data data=new Data(c);try{
+        JSONArray list=data.load();
+        for(int i=0;i<list.length()&&!cancel.stopped();i++){
+          JSONObject p=list.optJSONObject(i);JSONArray arr=p.optJSONArray("sources");if(arr==null)continue;
+          for(int j=0;j<arr.length()&&!cancel.stopped();j++){
+            JSONObject s=arr.optJSONObject(j);PriceReader.Quote quote=null;String error="";
+            try{quote=PriceReader.fetch(s.optString("url"));}
+            catch(Exception e){error=e.getMessage()==null?"Bağlantı başarısız":e.getMessage();if(error.length()>120)error=error.substring(0,120);}
+            if(cancel.stopped())break;
+            Data.Alert a=data.result(p.optString("id"),s.optString("id"),quote,error);
+            if(a!=null)notify(c,a);
+          }
+        }
+        if(!cancel.stopped())data.done();
+        return true;
+      }finally{RUNNING.set(false);}
+    }
+    static void channel(Context c){
+      if(Build.VERSION.SDK_INT>=26){NotificationManager n=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+        n.createNotificationChannel(new NotificationChannel("discounts","İndirim bildirimleri",NotificationManager.IMPORTANCE_DEFAULT));}
+    }
+    static void notify(Context c,Data.Alert a){
+      if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+      channel(c);Intent intent=new Intent(c,MainActivity.class).putExtra("deal",true);
+      PendingIntent pi=PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+      Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"discounts"):new Notification.Builder(c);
+      b.setSmallIcon(R.drawable.ic_notice).setContentTitle(a.name).setContentText(a.text).setContentIntent(pi).setAutoCancel(true);
+      ((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).notify((a.name+a.url).hashCode(),b.build());
+    }
+}
