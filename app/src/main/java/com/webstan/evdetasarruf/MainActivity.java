@@ -19,6 +19,7 @@ import java.util.*;
 
 public final class MainActivity extends Activity {
     private static final int GREEN=0xff087a5c,DARK=0xff153b30,BG=0xfff3f6f4,WHITE=Color.WHITE,GRAY=0xff63736d,BORDER=0xffdce6e1,ORANGE=0xff9b4a10;
+    private static final int AI_CAPTURE=520;
     private Data data;
     private LinearLayout root,body;
     private String selected="Tümü",query="";
@@ -43,6 +44,15 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(data!=null&&!first&&!scanning)render();first=false;}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(i.getBooleanExtra("deal",false)){tab=0;render();}shareIntent(i);}
+    @Override protected void onActivityResult(int request,int result,Intent info){
+      super.onActivityResult(request,result,info);
+      if(request==AI_CAPTURE&&result==RESULT_OK&&info!=null){
+        Intent review=new Intent(this,AiReviewActivity.class);
+        review.putExtra(AiProductActivity.EXTRA_RESULTS,info.getStringExtra(AiProductActivity.EXTRA_RESULTS));
+        review.putExtra(AiProductActivity.EXTRA_PHOTO,info.getStringExtra(AiProductActivity.EXTRA_PHOTO));
+        review.putExtra("gpu",info.getBooleanExtra("gpu",false));startActivity(review);
+      }
+    }
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);super.onDestroy();}
     int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
     GradientDrawable bg(int color,int radius,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
@@ -76,7 +86,8 @@ public final class MainActivity extends Activity {
       LinearLayout hero=card();hero.setBackground(bg(DARK,20,0));add(hero,tv("Ev ihtiyaçların",14,0xffd2eee3,false),8);
       LinearLayout numbers=row();LinearLayout a=col(),b=col();add(a,tv(""+items.length(),34,WHITE,true),0);add(a,tv("Takip edilen ürün",13,0xffd2eee3,false),0);add(b,tv(""+sources,34,WHITE,true),0);add(b,tv("Mağaza bağlantısı",13,0xffd2eee3,false),0);weighted(numbers,a);weighted(numbers,b);add(hero,numbers,12);
       add(hero,tv("Son tarama: "+date(data.lastRun()),12,0xffd2eee3,false),0);add(body,hero,14);
-      add(body,button("+ Fotoğrafla ürün ekle",true,()->startActivity(new Intent(this,PhotoProductActivity.class))),8);
+      add(body,button("+ Yapay zekâ ile ürün ekle",true,()->startActivityForResult(new Intent(this,AiProductActivity.class),AI_CAPTURE)),8);
+      add(body,button("+ Fotoğrafla ürün ekle",false,()->startActivity(new Intent(this,PhotoProductActivity.class))),8);
       add(body,button("+ Elle ürün ekle",false,()->edit(null)),12);
       HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout chips=row();String[] cats=new String[Data.CATEGORIES.length+1];cats[0]="Tümü";System.arraycopy(Data.CATEGORIES,0,cats,1,Data.CATEGORIES.length);
       for(String c:cats){TextView t=chip(c,c.equals(selected),()->{selected=c;render();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(7);chips.addView(t,lp);}hs.addView(chips);add(body,hs,14);
@@ -212,7 +223,7 @@ public final class MainActivity extends Activity {
       SeekBar bar=new SeekBar(this);bar.setMax(49);bar.setProgress((int)data.threshold()-1);TextView desc=tv("En az %"+(int)data.threshold()+" · 1–50",13,GRAY,false);
       bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean user){desc.setText("En az %"+(p+1)+" · 1–50");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){data.threshold(s.getProgress()+1);render();}});
       add(c,bar,4);add(c,desc,6);add(body,c,12);
-      LinearLayout about=card();add(about,tv("Fiyat takibi hakkında",17,DARK,true),8);add(about,tv("Mağaza fiyatları bağladığın ürün sayfalarından, barkodlu ürünlerin açık fiyat gözlemleri Open Prices üzerinden alınır. Topluluk gözlemleri anlık mağaza fiyatı değildir. Dinamik, üyelikli, konuma özel veya erişimi engellenmiş sayfalar fiyat vermeyebilir. Sepet, kargo ve kupon koşulları dahil değildir; satın almadan önce mağazada doğrula. Ürünlerin ve geçmişin cihazda saklanır.",14,GRAY,false),12);add(about,tv("Evde Tasarruf • v0.2.0",13,GRAY,true),0);add(body,about,0);
+      LinearLayout about=card();add(about,tv("Fiyat takibi hakkında",17,DARK,true),8);add(about,tv("Mağaza fiyatları bağladığın ürün sayfalarından, barkodlu ürünlerin açık fiyat gözlemleri Open Prices üzerinden alınır. Topluluk gözlemleri anlık mağaza fiyatı değildir. Dinamik, üyelikli, konuma özel veya erişimi engellenmiş sayfalar fiyat vermeyebilir. Sepet, kargo ve kupon koşulları dahil değildir; satın almadan önce mağazada doğrula. Ürünlerin ve geçmişin cihazda saklanır.",14,GRAY,false),12);add(about,tv("Evde Tasarruf • v0.3.0",13,GRAY,true),0);add(body,about,0);
     }
     void permission(){
       if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},45);

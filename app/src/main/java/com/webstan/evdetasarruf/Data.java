@@ -43,6 +43,14 @@ final class Data {
         for(String field:new String[]{"barcode","photo","catalogSource","communityPrices","communityChecked","communityError","communityDiscounts"})if(!item.has(field)&&p.has(field))set(item,field,p.opt(field));
         if(!item.optString("barcode").equals(p.optString("barcode")))for(String field:new String[]{"communityPrices","communityChecked","communityError","communityDiscounts","catalogSource"})item.remove(field); out.put(item);found=true;
     }else out.put(p);}if(!found)out.put(item);save(out);}}
+    boolean addBatch(List<JSONObject> items){
+        synchronized(Data.class){
+          JSONArray current=load();Set<String> ids=new HashSet<>(),codes=new HashSet<>();
+          for(int i=0;i<current.length();i++){JSONObject x=current.optJSONObject(i);if(x!=null){ids.add(x.optString("id"));String b=x.optString("barcode");if(ProductMatch.validCode(b))codes.add(b);}}
+          for(JSONObject item:items){String id=item.optString("id"),code=item.optString("barcode");if(id.isEmpty()||!ids.add(id)||(!code.isEmpty()&&(!ProductMatch.validCode(code)||!codes.add(code))))return false;current.put(item);}
+          return prefs.edit().putString("items",current.toString()).commit();
+        }
+    }
     void delete(String id){synchronized(Data.class){JSONArray old=load(),out=new JSONArray();for(int i=0;i<old.length();i++)if(!old.optJSONObject(i).optString("id").equals(id))out.put(old.optJSONObject(i));else{
         String photo=old.optJSONObject(i).optString("photo");
         if(photo.matches("[0-9a-f-]{36}\\.img"))new java.io.File(new java.io.File(context.getFilesDir(),"photos"),photo).delete();
