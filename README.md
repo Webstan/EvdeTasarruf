@@ -45,4 +45,4 @@ Evdeki düzenli ihtiyaçları kategorilere ayırarak takip eden Türkçe Android
 2. Test ve derleme başarılı olunca Artifacts bölümünden **EvdeTasarruf-v0.3.0-APK** ZIP dosyasını indir.
 3. İçindeki app-debug.apk dosyasını kur. Debug imzası farklıysa mevcut sürüm üstüne kurulamayabilir; kaldırmak yerel kayıtları siler.
 
-Yerel derleme: JDK 17, Gradle 8.11.1, Android SDK 36 ve Build Tools 36.0.0 ile `gradle testDebugUnitTest assembleDebug`. CI Android 16 emülatöründe açılışı, zamanlanmış işi, model kurulum ekranını ve yapay zekâ önerilerinin ayrı ürün olarak kaydedilmesini test eder. Model ağırlıkları nedeniyle gerçek fotoğraf çıkarımı QA cihazında ayrıca yapılmalıdır.
+Yerel derleme: JDK 21, Gradle 8.11.1, Android SDK 36 ve Build Tools 36.0.0 ile `gradle testDebugUnitTest assembleDebug`. CI Android 16 emülatöründe açılışı, zamanlanmış işi, model kurulum ekranını ve yapay zekâ önerilerinin ayrı ürün olarak kaydedilmesini test eder. Model ağırlıkları nedeniyle gerçek fotoğraf çıkarımı QA cihazında ayrıca yapılmalıdır.
