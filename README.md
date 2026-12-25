@@ -1,48 +1,28 @@
 # Evde Tasarruf
 
-Evdeki düzenli ihtiyaçları kategorilere ayırarak takip eden Türkçe Android uygulaması. Logosu yüzde (%) işaretidir.
+Türkçe Android fiyat takip uygulaması. **v0.4.0 — bağlantı ile sade takip.**
 
-## v0.3.0 — Cihazda yapay zekâ ile çoklu ürün tanıma
-- Yerel Gemma 3n E2B (LiteRT-LM) ile tek fotoğrafta 10 farklı ürüne kadar marka, ad, çeşit, miktar ve kategori önerisi. Model bilgileri kesin değildir; tüm öneriler kaydetmeden önce düzenlenir ve seçilir.
-- GPU tercih edilir; Java katmanında yakalanabilen GPU hatasında CPU denenir. Native motor ayrı Android sürecindedir, diğer uygulama ekranları ayrı kalır.
-- Her ürün için ayrı barkod fotoğrafı veya elle barkod ve açık katalogda eşleşme doğrulaması. Yapay zekâ tarafından barkod tahmin edilmez. Barkod varsa fiyat gözlemleri önceki şekilde sorgulanabilir.
-- Seçilen ürünler tek işlemle ayrı kayıt olarak eklenir. Birden çok ürün için aynı grup fotoğrafı saklanır, otomatik kırpma yapılmaz. Aynı barkodu tekrar kaydetme engellenir.
-- Önceki klasik fotoğraf, elle ekleme ve fiyat takibi seçenekleri korunur. Ürün görseli dış servislere iletilmez.
-- Android 8+ (API 26), 64 bit ARM veya x86_64 cihaz. Model belleği cihazdan cihaza farklılık gösterir.
+## Kullanım
+1. Bir internet mağazasındaki ürün detay sayfasının HTTPS bağlantısını kopyala.
+2. Evde Tasarruf → **+ Ürün bağlantısı ekle** → bağlantıyı yapıştır → **Takibe al**. Tarayıcının Paylaş menüsünden de Evde Tasarruf'a doğrudan bağlantı gönderebilirsin.
+3. Ürün adı ve TL fiyatı sayfadaki açık ürün verisinden okunursa otomatik kaydedilir. İlk fiyat karşılaştırma başlangıç değeridir. Fiyat okunamazsa bağlantı korunur, hata gösterilir ve sonraki kontrolde yeniden denenir; ürün adı düzenlenebilir.
+4. Bildirim izni ver. Varsayılan minimum indirim %5 (yüzde 5 ve üzeri); Ayarlar bölümünden %1–50 arasında değiştirilebilir. İsteğe bağlı hedef fiyat ürünün Düzenle menüsündedir.
+5. **Mağazalar ve fiyat geçmişi** üzerinden bağlantıları, fiyat geçmişini, **Diğer mağazalarda ara** seçeneğini aç. Arama tarayıcıda otomatik olarak ürün adıyla veya varsa GTIN ile açılır. Aynı ürünün doğru sayfasını bulduğunda Paylaş > Evde Tasarruf ile mevcut ürüne bağla; farklı paket/ürün eşleştirmemeye dikkat et. Eklenen mağaza bağlantıları da otomatik takip edilir.
 
-### Yerel model kurulumu
-1. Uygulamada **Yapay zekâ ile ürün ekle** ekranını aç. **Resmî model sayfasını aç** ile [Google Gemma 3n E2B LiteRT-LM](https://huggingface.co/google/gemma-3n-E2B-it-litert-lm) model sayfasına git; gerekiyorsa hesabınla giriş yap ve Gemma kullanım koşullarını inceleyip kabul et.
-2. Ekrandaki **Gemma koşulları / dosyası** bağlantısından sabit sürümdeki `gemma-3n-E2B-it-int4.litertlm` dosyasını (3.655.827.456 bayt) indir. Yalnızca Google'ın resmî model dosyasını kullan. Google AI Edge Gallery'nin kendi özel klasörü başka bir uygulamadan doğrudan erişilebilir değildir.
-3. **Model dosyasını içe aktar** ile indirilen dosyayı seç. İndirilen dosyanın yanında model ve önbellek için yaklaşık 4,7 GB ek alan gerekir. Dosya boyutu denetlenir; model APK'ya dahil değildir.
-4. Fotoğraf çek veya galeriden seç; analiz et. GPU uyumlu değilse CPU seç. Önerileri düzenle, istersen her ürünün barkodunu doğrula ve seçilileri kaydet.
-5. Model analizi çevrimdışı çalışır. İlk model indirme ve fiyat/katalog sorguları internet gerektirir.
+## Otomatik mağaza fiyatları
+- Ürün sayfasının yapılandırılmış verisinde geçerli GTIN/EAN bulunursa ilk bağlantıdan otomatik kaydedilir ve [Open Prices](https://prices.openfoodfacts.org/) üzerinden son 30 günlük Türkiye/TRY paket fiyat gözlemleri sorgulanır. Son 7 gündeki yeni ve daha ucuz gözlemler bildirim oluşturabilir. Açık veri topluluk gözlemleridir, canlı mağaza fiyatı değildir ve kapsamı sınırlıdır.
+- Onaylanmış diğer ürün bağlantılarında GTIN bilgileri çelişirse fiyat dikkate alınmaz. Barkod bulunmayan sayfalarda kullanıcı aynı ürünü bağladığını doğrulamalıdır.
+- Desteklenen fiyatlar HTML JSON-LD Product/Offer ve açık fiyat meta verilerinden okunur. JavaScript ile üretilen, konuma/sepet/hesaba bağlı veya erişimi engellenmiş sayfalarda fiyat bulunamayabilir. Fiyatlar kargo/kupon içermeyebilir; satın almadan önce mağazada doğrulanmalıdır.
+- Tüm internet sitelerini otomatik keşfeden ticari bir arama API'si yoktur; uygulama tüm mağazaları tarama garantisi vermez. Ek mağaza araması tarayıcı üzerinden, açık barkod verisi sorgusu otomatik çalışır.
+- İlk eklemede, elle kontrol ve yaklaşık 24 saatlik arka plan görevi ile fiyatlar güncellenir. Android ağ ve pil koşulları nedeniyle kesin saat garanti edilmez.
 
-## v0.2.0 — Fotoğrafla ürün ekleme
-- Ürün fotoğrafını kamerayla çek veya galeriden seç; fotoğraf telefonda saklanır.
-- Cihazda çalışan ML Kit ile ambalaj yazısı ve EAN/UPC/ITF barkodu okunur. Barkod arka yüzdeyse ayrıca fotoğrafı eklenebilir. Yazı ve miktar önerilerini doğrula.
-- Barkodla veya onaylanan ürün bilgileriyle Open Food Facts ağı kataloğunda eşleşme ara, görsel/marka/miktar bilgilerini karşılaştır ve doğru ürünü seç. Katalog bulunamasa da fotoğraf ve ürün elle kaydedilebilir. Bu özellik internette tersine görsel arama değildir.
-- Barkod eşleşirse Open Prices üzerinden son 30 günlük Türkiye/TRY topluluk fiyat gözlemlerini sorgular. Gözlemler mağazanın anlık fiyatı değildir; kapsam sınırlıdır. Aynı lokasyondaki yeni gözlemde yeterli düşüş varsa bildirim oluşturabilir. Koşullu veya ağırlık başına fiyat kayıtları dışlanır.
-- Mağaza aramasından doğru ürün sayfasını açıp tarayıcının **Paylaş > Evde Tasarruf** seçeneği ile ürünle bağla. Elle bağlantı ekleme alternatif olarak kalır.
-- Birim fiyat: miktar uygun biçimde girildiyse kg/L/adet başına hesaplanır.
-- Minimum indirim oranı varsayılan **%5**; %5 ve üzeri düşüşleri yakalar. Hedef fiyat ayrı bir koşuldur.
-- Önceki 13 kategori, manuel ekleme, fiyat geçmişi, zamanlama ve Android 14+ ağ durumu izni korunur.
+## Önceki sürümden geçiş
+- Kamera, fotoğrafla ve Gemma ile ürün ekleme kaldırıldı. Model veya ek model indirmesi gerekmez.
+- Aynı uygulama kimliği ve SharedPreferences kayıt yapısı korunur. Eski ürünler, kaynak bağlantıları ve fiyat geçmişi değiştirilmez. Eski model/fotoğraf dosyaları kullanıcı verisini silmemek için otomatik kaldırılmaz.
+- Debug imzası farklıysa Android mevcut uygulama üzerine kurulum yapmayabilir. Ürün geçmişini kaybetmemek için uygulamayı kaldırmadan önce durumu kontrol et.
 
-## İlk kullanım
-1. **Fotoğrafla ürün ekle**: ön yüzü çek, gerekirse barkodu da çek. Katalog önerisini doğrula; ambalaj, kategori ve hedef fiyatı kontrol edip kaydet.
-2. **Kontrol et** ile açık fiyat gözlemlerini sorgula. Ürün kartındaki **Açık fiyat gözlemleri** bölümünü incele.
-3. Anlık mağaza fiyatı takibi için **Mağaza bul / takip** → mağazada ara. Doğru varyantın ürün sayfasını tarayıcıdan paylaş.
-4. Ayarlarda bildirim izni ver ve günlük kontrolü etkin tut.
-
-## Veri kaynakları ve sınırlar
-- Katalog: [Open Food Facts](https://world.openfoodfacts.org/), [Open Beauty Facts](https://world.openbeautyfacts.org/), [Open Products Facts](https://world.openproductsfacts.org/), [Open Pet Food Facts](https://world.openpetfoodfacts.org/). Katalog verileri ODbL, ürün görselleri ilgili katalog lisansı ve atıf koşullarına tabidir.
-- Topluluk gözlemleri: [Open Prices](https://prices.openfoodfacts.org/), topluluk fiyat verisi; her mağazaya veya ürüne ait veri bulunmayabilir.
-- Fotoğraflar cihazda saklanır ve tanıma yerel çalışır. Ürün adı, marka, miktar ve/veya barkod katalog/fiyat sorgusunda gönderilebilir; seçilen mağaza sayfalarına fiyat okumak için istek yapılır.
-- Kullanıcının seçtiği HTTPS ürün bağlantılarından HTML JSON-LD Product/Offer ve açık fiyat meta verileri okunur. JavaScript, CAPTCHA, oturum, lokasyon/sepet gerekir ise desteklenmeyebilir. Aktüel katalogların görsel/PDF içerikleri otomatik taranmaz. Bütün mağazalarda otomatik görsel arama ve fiyat keşfi henüz mevcut değildir.
-- Kargo, kupon ve kampanya koşulları dahil değildir. Ödeme yapmadan önce mağazada doğrula. Zamanlama Android'in pil ve ağ koşullarına bağlı yaklaşık 24 saatte bir çalışır.
-
-## GitHub ile APK derleme
-1. Actions > Android APK > Run workflow.
-2. Test ve derleme başarılı olunca Artifacts bölümünden **EvdeTasarruf-v0.3.0-APK** ZIP dosyasını indir.
-3. İçindeki app-debug.apk dosyasını kur. Debug imzası farklıysa mevcut sürüm üstüne kurulamayabilir; kaldırmak yerel kayıtları siler.
-
-Yerel derleme: JDK 21, Gradle 8.11.1, Android SDK 36 ve Build Tools 36.0.0 ile `gradle testDebugUnitTest assembleDebug`. CI Android 16 emülatöründe açılışı, zamanlanmış işi, model kurulum ekranını ve yapay zekâ önerilerinin ayrı ürün olarak kaydedilmesini test eder. Model ağırlıkları nedeniyle gerçek fotoğraf çıkarımı QA cihazında ayrıca yapılmalıdır.
+## Android derlemesi
+JDK 21, Gradle 8.11.1, Android SDK 36, Build Tools 36.0.0.
+Yerel: `gradle --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest`.
+GitHub Actions Android 16 emülatöründe açılış, zamanlanmış iş, link ekleme ekranı, fiyat düşüşü, GTIN uyuşmazlığı ve veri koruma testlerini çalıştırır.
+Actions → Android APK → başarılı derlemenin Artifacts bölümünden EvdeTasarruf-v0.4.0-APK indirilebilir.

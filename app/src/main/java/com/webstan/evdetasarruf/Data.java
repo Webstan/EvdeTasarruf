@@ -55,8 +55,27 @@ final class Data {
         String photo=old.optJSONObject(i).optString("photo");
         if(photo.matches("[0-9a-f-]{36}\\.img"))new java.io.File(new java.io.File(context.getFilesDir(),"photos"),photo).delete();
       }save(out);}}
+    JSONObject find(String id){
+      JSONArray items=load();for(int i=0;i<items.length();i++){JSONObject p=items.optJSONObject(i);if(p!=null&&id.equals(p.optString("id")))return p;}return null;
+    }
+    JSONObject sourceOwner(String url){
+      JSONArray items=load();for(int i=0;i<items.length();i++){JSONObject p=items.optJSONObject(i);if(p==null)continue;JSONArray a=p.optJSONArray("sources");if(a==null)continue;
+        for(int j=0;j<a.length();j++)if(url.equals(a.optJSONObject(j).optString("url")))return p;
+      }return null;
+    }
+    String createFromLink(String url,String name){
+      if(PriceReader.validUrl(url)==null)throw new IllegalArgumentException("Geçersiz adres");
+      synchronized(Data.class){
+        JSONObject existing=sourceOwner(url);if(existing!=null)return existing.optString("id");
+        String id=id();String label=name.trim();boolean auto=label.isEmpty();
+        if(auto)label=java.net.URI.create(url).getHost().replaceFirst("^www\\.","");
+        JSONArray sources=new JSONArray().put(object("id",id(),"url",url,"history",new JSONArray()));
+        JSONArray all=load();all.put(object("id",id,"name",label,"autoName",auto,"category","Diğer","brand","","size","","barcode","","target",0,"sources",sources));
+        save(all);return id;
+      }
+    }
     void addSource(String itemId,String url){
-      synchronized(Data.class){JSONArray list=load();for(int i=0;i<list.length();i++){JSONObject p=list.optJSONObject(i);if(!p.optString("id").equals(itemId))continue;JSONArray s=p.optJSONArray("sources");if(s==null)s=new JSONArray();
+      synchronized(Data.class){if(PriceReader.validUrl(url)==null||sourceOwner(url)!=null)return;JSONArray list=load();for(int i=0;i<list.length();i++){JSONObject p=list.optJSONObject(i);if(!p.optString("id").equals(itemId))continue;JSONArray s=p.optJSONArray("sources");if(s==null)s=new JSONArray();
           for(int j=0;j<s.length();j++)if(url.equals(s.optJSONObject(j).optString("url")))return;
           s.put(object("id",id(),"url",url,"history",new JSONArray()));set(p,"sources",s);save(list);return;}}
     }
@@ -65,7 +84,7 @@ final class Data {
     }
     static void set(JSONObject o,String k,Object v){try{o.put(k,v);}catch(Exception ignored){}}
     static final class Alert {
-      final String name,url,text; Alert(String n,String u,String t){name=n;url=u;text=t;}
+      final String itemId,name,url,text; Alert(String i,String n,String u,String t){itemId=i;name=n;url=u;text=t;}
     }
     Alert result(String itemId,String sid,PriceReader.Quote quote,String error){
       synchronized(Data.class){
@@ -79,6 +98,21 @@ final class Data {
             long now=System.currentTimeMillis();
             set(s,"checked",now);
             if(quote==null){set(s,"error",error);save(list);return null;}
+            String known=item.optString("barcode"),code=quote.gtin;
+            if(ProductMatch.validCode(known)&&ProductMatch.validCode(code)&&!ProductMatch.sameCode(known,code)){
+                set(s,"error","Barkod farklı: aynı ürün doğrulanamadı");save(list);return null;
+            }
+            if(ProductMatch.validCode(code)){
+                set(s,"barcode",code);
+                // Learn the identity only from the primary link, never from a name-only cross-store match.
+                if(j==0&&!ProductMatch.validCode(known)){
+                    set(item,"barcode",code);
+                    for(String field:new String[]{"communityPrices","communityChecked","communityError","communityDiscounts"})item.remove(field);
+                }
+            }
+            if(j==0&&item.optBoolean("autoName")&&!quote.title.trim().isEmpty()){
+                set(item,"name",quote.title.trim());set(item,"autoName",false);
+            }
             double prev=s.optDouble("price",0),p=quote.price,target=item.optDouble("target",0);
             long prevTime=s.optLong("success",0);
             double drop=prev>0?(prev-p)/prev*100:0;
@@ -91,7 +125,7 @@ final class Data {
             if(h!=null) for(int k=Math.max(0,h.length()-89);k<h.length();k++)newH.put(h.opt(k));
             if(prevTime==0||now-prevTime>=12*3600000L||Math.abs(prev-p)>0.009)newH.put(object("date",now,"price",p));
             set(s,"history",newH);save(list);
-            if(targetHit||discount)return new Alert(item.optString("name"),s.optString("url"),money(p)+(targetHit?" · hedef fiyata ulaştı":" · %"+String.format(Locale.forLanguageTag("tr-TR"),"%.1f",drop)+" düştü"));
+            if(targetHit||discount)return new Alert(itemId,item.optString("name"),s.optString("url"),money(p)+(targetHit?" · hedef fiyata ulaştı":" · %"+String.format(Locale.forLanguageTag("tr-TR"),"%.1f",drop)+" düştü"));
             return null;
           }
         }
@@ -107,20 +141,27 @@ final class Data {
           set(p,"communityChecked",System.currentTimeMillis());set(p,"communityError",error);
           if(result!=null){
             JSONArray prior=p.optJSONArray("communityPrices");if(prior==null)prior=new JSONArray();
+            // Compare recent exact-barcode observations with their own prior value or a fresh linked-shop price.
+            double linked=Double.MAX_VALUE;
+            JSONArray sources=p.optJSONArray("sources");
+            if(sources!=null)for(int k=0;k<sources.length();k++){
+                JSONObject src=sources.optJSONObject(k);
+                if(src!=null&&src.optDouble("price",0)>0&&src.optString("error").isEmpty()&&System.currentTimeMillis()-src.optLong("success")<=48*3600000L)linked=Math.min(linked,src.optDouble("price"));
+            }
             for(int j=0;j<result.length();j++){
-              JSONObject current=result.optJSONObject(j);double price=current.optDouble("price",0);
-              if(current.optString("date").compareTo(CommunityPrices.ymd(System.currentTimeMillis()-7L*24*3600000))<0)continue;
-              for(int k=0;k<prior.length();k++){
-                JSONObject old=prior.optJSONObject(k);
-                if(old.optLong("location")!=current.optLong("location")||current.optString("date").compareTo(old.optString("date"))<=0)continue;
-                double previous=old.optDouble("price",0),target=p.optDouble("target",0);
-                if(previous<=0)continue;
-                double drop=(previous-price)/previous*100;
-                if((price<previous&&drop>=threshold())||(target>0&&price<=target&&previous>target)){
-                  alerts.add(new Alert(p.optString("name"),"community:"+current.optLong("location"),money(price)+" · "+current.optString("store")+" topluluk gözlemi ("+current.optString("date")+")"));
+                JSONObject current=result.optJSONObject(j);double price=current.optDouble("price",0);
+                if(current.optString("date").compareTo(CommunityPrices.ymd(System.currentTimeMillis()-7L*24*3600000))<0)continue;
+                JSONObject previous=null;
+                for(int k=0;k<prior.length();k++){
+                    JSONObject old=prior.optJSONObject(k);
+                    if(old.optLong("location")==current.optLong("location")){previous=old;break;}
                 }
-                break;
-              }
+                if(previous!=null&&current.optString("date").compareTo(previous.optString("date"))<=0)continue;
+                double oldPrice=previous==null?0:previous.optDouble("price",0),target=p.optDouble("target",0);
+                boolean ownDrop=oldPrice>0&&price<oldPrice&&(oldPrice-price)/oldPrice*100>=threshold();
+                boolean cheaper=linked<Double.MAX_VALUE&&price<linked&&(linked-price)/linked*100>=threshold()&&(previous==null||price<oldPrice-0.009);
+                boolean targetHit=target>0&&price<=target&&(previous==null||oldPrice>target);
+                if(ownDrop||cheaper||targetHit)alerts.add(new Alert(itemId,p.optString("name"),"community:"+current.optLong("location"),money(price)+" · "+current.optString("store")+" · açık fiyat gözlemi ("+current.optString("date")+")"));
             }
             set(p,"communityPrices",result);
           }

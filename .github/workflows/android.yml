@@ -1,6 +1,8 @@
 name: Android APK
 on:
   push:
+    branches: [main, master, feature/link-first]
+  pull_request:
     branches: [main, master]
   workflow_dispatch:
 permissions:
@@ -32,12 +34,12 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
-          name: EvdeTasarruf-v0.3.0-APK
+          name: EvdeTasarruf-v0.4.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: EvdeTasarruf-v0.3.0-test-APK
+          name: EvdeTasarruf-v0.4.0-test-APK
           path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
 
@@ -49,11 +51,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: EvdeTasarruf-v0.3.0-APK
+          name: EvdeTasarruf-v0.4.0-APK
           path: smoke-apk
       - uses: actions/download-artifact@v4
         with:
-          name: EvdeTasarruf-v0.3.0-test-APK
+          name: EvdeTasarruf-v0.4.0-test-APK
           path: smoke-test
       - name: Enable emulator KVM access
         run: |
@@ -71,5 +73,6 @@ jobs:
           script: |
             bash .github/scripts/smoke-launch.sh smoke-apk/app-debug.apk
             adb install -r smoke-test/app-debug-androidTest.apk
+            set -o pipefail
             adb shell am instrument -w -r com.webstan.evdetasarruf.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
-            grep -F 'OK (1 test)' instrumentation.txt
+            grep -E 'OK \([1-9][0-9]* tests?\)' instrumentation.txt

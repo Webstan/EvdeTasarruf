@@ -12,7 +12,7 @@ adb shell dumpsys activity activities | grep -E '((mResumedActivity|topResumedAc
 # Verify the background job is present, rather than just relying on the crash guard.
 adb shell dumpsys jobscheduler > jobs.txt
 grep -F "$PACKAGE" jobs.txt | grep -F "/17542:"
-# Exercise both native entry paths through actual UI controls.
+# Verify the link-first entry path.
 tap_text() {
   adb shell uiautomator dump /sdcard/window.xml >/dev/null
   adb pull /sdcard/window.xml window.xml >/dev/null
@@ -30,18 +30,19 @@ UI
   adb shell input tap "$x" "$y"
   sleep 3
 }
-tap_text "+ Yapay zekâ ile ürün ekle"
-adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\.webstan\.evdetasarruf/\.AiProductActivity'
-adb shell uiautomator dump /sdcard/ai.xml >/dev/null
-adb pull /sdcard/ai.xml ai.xml >/dev/null
-grep -F 'Model henüz kurulu değil' ai.xml
+adb shell uiautomator dump /sdcard/window.xml >/dev/null
+adb pull /sdcard/window.xml window.xml >/dev/null
+if grep -E 'Yapay zekâ ile ürün ekle|Fotoğrafla ürün ekle' window.xml; then exit 1; fi
+tap_text "+ Ürün bağlantısı ekle"
+adb shell uiautomator dump /sdcard/link.xml >/dev/null
+adb pull /sdcard/link.xml link.xml >/dev/null
+grep -F 'Ürün takibe al' link.xml
+grep -F 'Takibe al' link.xml
 adb shell input keyevent 4
-sleep 2
-tap_text "+ Fotoğrafla ürün ekle"
-adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\.webstan\.evdetasarruf/\.PhotoProductActivity'
+sleep 1
 adb logcat -d -s AndroidRuntime:E > crash.txt
 if grep -F "Process: $PACKAGE" crash.txt; then
   cat crash.txt
   exit 1
 fi
-echo "Android 16 startup, local AI setup, and classic photo-entry tests passed."
+echo "Android 16 startup, background scheduling and link entry tests passed."

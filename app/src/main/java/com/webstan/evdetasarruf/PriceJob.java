@@ -41,15 +41,8 @@ public final class PriceJob extends JobService {
         JSONArray list=data.load();
         for(int i=0;i<list.length()&&!cancel.stopped();i++){
           JSONObject p=list.optJSONObject(i);
-          String barcode=p.optString("barcode");
-          if(ProductMatch.validCode(barcode)){
-            JSONArray observations=null;String error="";
-            try{observations=CommunityPrices.fetch(barcode);}catch(Exception e){error="Açık fiyat kaynağına erişilemedi";}
-            if(cancel.stopped())break;
-            for(Data.Alert a:data.updateCommunity(p.optString("id"),barcode,observations,error))notify(c,a);
-          }
-          JSONArray arr=p.optJSONArray("sources");if(arr==null)continue;
-          for(int j=0;j<arr.length()&&!cancel.stopped();j++){
+          JSONArray arr=p.optJSONArray("sources");
+          for(int j=0;arr!=null&&j<arr.length()&&!cancel.stopped();j++){
             JSONObject s=arr.optJSONObject(j);PriceReader.Quote quote=null;String error="";
             try{quote=PriceReader.fetch(s.optString("url"));}
             catch(Exception e){error=e.getMessage()==null?"Bağlantı başarısız":e.getMessage();if(error.length()>120)error=error.substring(0,120);}
@@ -57,6 +50,17 @@ public final class PriceJob extends JobService {
             Data.Alert a=data.result(p.optString("id"),s.optString("id"),quote,error);
             if(a!=null)notify(c,a);
           }
+          // The primary product page can reveal a verified GTIN during this scan.
+          if(cancel.stopped())break;
+          JSONObject current=data.find(p.optString("id"));if(current==null)continue;
+          String barcode=current.optString("barcode");
+          if(ProductMatch.validCode(barcode)){
+            JSONArray observations=null;String error="";
+            try{observations=CommunityPrices.fetch(barcode);}catch(Exception e){error="Açık fiyat kaynağına erişilemedi";}
+            if(cancel.stopped())break;
+            for(Data.Alert a:data.updateCommunity(current.optString("id"),barcode,observations,error))notify(c,a);
+          }
+
         }
         if(!cancel.stopped())data.done();
         return true;
@@ -71,8 +75,8 @@ public final class PriceJob extends JobService {
     static void notify(Context c,Data.Alert a){
       if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
       try{
-      channel(c);Intent intent=new Intent(c,MainActivity.class).putExtra("deal",true);
-      PendingIntent pi=PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+      channel(c);Intent intent=new Intent(c,MainActivity.class).putExtra("alertItem",a.itemId).putExtra("community",a.url.startsWith("community:"));
+      PendingIntent pi=PendingIntent.getActivity(c,(a.itemId+a.url).hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
       Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"discounts"):new Notification.Builder(c);
       b.setSmallIcon(R.drawable.ic_notice).setContentTitle(a.name).setContentText(a.text).setContentIntent(pi).setAutoCancel(true);
       NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);

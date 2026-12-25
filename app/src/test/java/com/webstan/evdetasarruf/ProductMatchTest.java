@@ -20,4 +20,9 @@ public class ProductMatchTest {
    assertEquals("800 g",ProductMatch.quantity("MARKA\n800 g"));
    assertEquals("MARKA",ProductMatch.suggestName("123456\nMARKA\n800 g"));
  }
+ @Test public void gtinRepresentation(){
+   assertTrue(ProductMatch.sameCode("3017620422003","03017620422003"));
+   assertFalse(ProductMatch.sameCode("3017620422003","96385074"));
+   assertFalse(ProductMatch.sameCode("3017620422004","3017620422004"));
+ }
 }

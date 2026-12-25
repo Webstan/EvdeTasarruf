@@ -9,8 +9,9 @@ import java.util.*;
 
 public final class PriceReader {
     static final class Quote {
-        final double price; final String title;
-        Quote(double p,String t){price=p;title=t;}
+        final double price; final String title,gtin;
+        Quote(double p,String t){this(p,t,"");}
+        Quote(double p,String t,String g){price=p;title=t;gtin=g;}
     }
     static String validUrl(String s) {
         try {
@@ -22,22 +23,26 @@ public final class PriceReader {
     }
     static Quote fetch(String url) throws Exception {
         if(validUrl(url)==null) throw new IllegalArgumentException("Geçersiz HTTPS adresi");
-        Document doc=Jsoup.connect(url).userAgent("EvdeTasarruf/0.1 (personal price monitoring)")
+        Document doc=Jsoup.connect(url).userAgent("EvdeTasarruf/0.4 (personal price monitoring)")
             .timeout(12000).maxBodySize(3000000).followRedirects(true).get();
         if(!doc.location().startsWith("https://")) throw new Exception("Güvenli bağlantı gerekli");
         return parse(doc);
     }
     static Quote parse(Document doc) throws Exception {
         List<Quote> quotes=new ArrayList<>();
+        List<JSONObject> products=new ArrayList<>();
         for(Element s:doc.select("script[type=application/ld+json]")){
-            try { walk(new JSONTokener(s.data()).nextValue(),quotes,0); } catch(Exception ignored){}
+            try { walk(new JSONTokener(s.data()).nextValue(),products,0); } catch(Exception ignored){}
         }
+        for(JSONObject product:products)offer(product.opt("offers"),product.optString("name"),gtin(product),quotes);
         if(!quotes.isEmpty()) {
             Quote q=quotes.get(0);
-            for(Quote other:quotes) if(Math.abs(q.price-other.price)>0.009 || !q.title.equalsIgnoreCase(other.title))
+            for(Quote other:quotes) if(Math.abs(q.price-other.price)>0.009 || !q.title.equalsIgnoreCase(other.title) || (!q.gtin.isEmpty() && !other.gtin.isEmpty() && !ProductMatch.sameCode(q.gtin,other.gtin)))
                 throw new Exception("Birden fazla ürün/fiyat; eşleşme belirsiz");
             return q;
         }
+        // Do not fall back to a possibly stale meta price if structured offers are explicitly unavailable.
+        for(JSONObject product:products)if(product.has("offers"))throw new Exception("Tek, stokta ve TL cinsinden doğrulanmış ürün fiyatı bulunamadı");
         String amount=meta(doc,"product:price:amount","og:price:amount");
         String currency=meta(doc,"product:price:currency","og:price:currency");
         if(amount.isEmpty()) {
@@ -49,16 +54,17 @@ public final class PriceReader {
         Double p=parseNumber(amount);
         if(p==null) throw new Exception("Fiyat okunamadı");
         String title=meta(doc,"og:title"); if(title.isEmpty()) title=doc.title();
-        return new Quote(p,title);
+        String code=products.size()==1?gtin(products.get(0)):"";
+        return new Quote(p,title,code);
     }
-    static void walk(Object node,List<Quote> out,int depth) {
+    static void walk(Object node,List<JSONObject> out,int depth) {
         if(depth>14) return;
         if(node instanceof JSONArray) {
             JSONArray a=(JSONArray)node; for(int i=0;i<a.length();i++) walk(a.opt(i),out,depth+1);
         } else if(node instanceof JSONObject) {
             JSONObject o=(JSONObject)node;
             if(type(o,"Product") && !o.optString("name").trim().isEmpty()) {
-                offer(o.opt("offers"),o.optString("name"),out);
+                out.add(o);
             } else {
                 // Search only known JSON-LD graph containers; never arbitrary recommended products.
                 walk(o.opt("@graph"),out,depth+1);
@@ -66,8 +72,8 @@ public final class PriceReader {
             }
         }
     }
-    static void offer(Object node,String title,List<Quote> out) {
-        if(node instanceof JSONArray){JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++)offer(a.opt(i),title,out);return;}
+    static void offer(Object node,String title,String code,List<Quote> out) {
+        if(node instanceof JSONArray){JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++)offer(a.opt(i),title,code,out);return;}
         if(!(node instanceof JSONObject))return;
         JSONObject o=(JSONObject)node;
         if(type(o,"AggregateOffer"))return; // ambiguous variant/seller low-price
@@ -76,7 +82,17 @@ public final class PriceReader {
         if(availability.contains("outofstock")||availability.contains("soldout")||availability.contains("discontinued")||availability.contains("preorder")||availability.contains("backorder"))return;
         if(!tl(o.optString("priceCurrency")))return;
         Double price=parseNumber(o.optString("price"));
-        if(price!=null)out.add(new Quote(price,title));
+        if(price!=null)out.add(new Quote(price,title,code));
+    }
+    static String gtin(JSONObject product){
+        String result="";
+        for(String key:new String[]{"gtin13","gtin14","gtin12","gtin8","gtin"}){
+            String code=product.optString(key,"").trim();
+            if(!ProductMatch.validCode(code))continue;
+            if(!result.isEmpty()&&!ProductMatch.sameCode(code,result))return "";
+            if(result.isEmpty()||code.length()<result.length())result=code;
+        }
+        return result;
     }
     static boolean type(JSONObject o,String expected){
         Object t=o.opt("@type"); if(t instanceof String) return expected.equals(t)||((String)t).endsWith("/"+expected);
@@ -92,7 +108,11 @@ public final class PriceReader {
         if(raw==null)return null;
         String s=raw.trim().replace("₺","").replace("TRY","").replace("TL","").replace("\u00a0","").replace(" ","");
         if(!s.matches("[0-9]+([.,][0-9]+)*"))return null;
-        if(s.contains(",")&&s.contains(".")){if(s.lastIndexOf(',')>s.lastIndexOf('.'))s=s.replace(".","").replace(',','.');else s=s.replace(",","");}
+        if(s.contains(",")&&s.contains(".")){
+            if(s.matches("[0-9]{1,3}(\\.[0-9]{3})+,[0-9]{1,2}"))s=s.replace(".","").replace(',','.');
+            else if(s.matches("[0-9]{1,3}(,[0-9]{3})+\\.[0-9]{1,2}"))s=s.replace(",","");
+            else return null;
+        }
         else if(s.contains(",")){if(s.indexOf(',')!=s.lastIndexOf(',')||s.length()-s.lastIndexOf(',')>3)return null;s=s.replace(',','.');}
         else if(s.indexOf('.')!=s.lastIndexOf('.')||(s.contains(".")&&s.length()-s.lastIndexOf('.')>3))return null;
         try {double p=Double.parseDouble(s);return Double.isFinite(p)&&p>0&&p<10000000?p:null;}catch(Exception e){return null;}

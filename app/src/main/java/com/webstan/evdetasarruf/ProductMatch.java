@@ -12,6 +12,9 @@ final class ProductMatch {
         for(int i=s.length()-2;i>=0;i--){sum+=(s.charAt(i)-'0')*weight;weight=4-weight;}
         return (10-sum%10)%10==s.charAt(s.length()-1)-'0';
     }
+    static boolean sameCode(String a,String b){
+        return validCode(a)&&validCode(b)&&a.replaceFirst("^0+","").equals(b.replaceFirst("^0+",""));
+    }
     static String quantity(String raw) {
         if(raw==null)return "";
         Matcher m=AMOUNT.matcher(raw);
