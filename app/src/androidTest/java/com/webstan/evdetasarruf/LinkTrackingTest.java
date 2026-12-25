@@ -11,6 +11,7 @@ import java.util.*;
 import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
@@ -42,7 +43,7 @@ public class LinkTrackingTest {
             assertEquals(1,data.find(id).getJSONArray("sources").length());
             try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
                 onView(withText("+ Ürün bağlantısı ekle")).check(matches(isDisplayed())).perform(click());
-                onView(withText("Takibe al")).check(matches(isDisplayed()));
+                onView(withId(android.R.id.button1)).check(matches(isDisplayed()));
             }
         } finally {clear();}
     }

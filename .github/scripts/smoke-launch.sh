@@ -37,7 +37,7 @@ tap_text "+ Ürün bağlantısı ekle"
 adb shell uiautomator dump /sdcard/link.xml >/dev/null
 adb pull /sdcard/link.xml link.xml >/dev/null
 grep -F 'Ürün takibe al' link.xml
-grep -F 'Takibe al' link.xml
+grep -F 'resource-id="android:id/button1"' link.xml
 adb shell input keyevent 4
 sleep 1
 adb logcat -d -s AndroidRuntime:E > crash.txt

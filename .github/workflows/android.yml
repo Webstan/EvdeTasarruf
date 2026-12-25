@@ -73,6 +73,5 @@ jobs:
           script: |
             bash .github/scripts/smoke-launch.sh smoke-apk/app-debug.apk
             adb install -r smoke-test/app-debug-androidTest.apk
-            set -o pipefail
-            adb shell am instrument -w -r com.webstan.evdetasarruf.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            bash -o pipefail -c 'adb shell am instrument -w -r com.webstan.evdetasarruf.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt'
             grep -E 'OK \([1-9][0-9]* tests?\)' instrumentation.txt
